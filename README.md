@@ -182,6 +182,10 @@ This is a helper script for `git subtree`. It supplies automatically the --prefi
 from the current directory. Note that `git subtree` requires that the current directory is the
 git toplevel directory.
 
+### git-target
+
+Change the remote target of the branch.
+
 ###  git-top
 
 Returns the toplevel directory if the current directory is inside a git view working directory.
