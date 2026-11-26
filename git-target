@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ -z "${1:-}" ]; then
+    echo "Usage: git target <remote> [remote-branch-name (default=current local)]" >&2
+    exit 1
+fi
+
+CURRENT_BRANCH=$(git branch --show-current)
+
+if [ -z "$CURRENT_BRANCH" ]; then
+    echo "Error: You do not have a local branch; create one first." >&2
+    exit 1
+fi
+
+REMOTE="$1"
+REMOTE_BRANCH="${2:-$CURRENT_BRANCH}"
+
+git config "branch.$CURRENT_BRANCH.remote" "$REMOTE"
+git config "branch.$CURRENT_BRANCH.merge" "refs/heads/$REMOTE_BRANCH"
+git config push.default upstream
+
+echo "Branch '$CURRENT_BRANCH' will now push to '$REMOTE/$REMOTE_BRANCH'."
