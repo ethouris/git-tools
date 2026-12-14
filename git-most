@@ -184,7 +184,7 @@ proc distance_to_remote {} {
 	if { $distinfo == "" } {
 		set distance "(= $remotebranch)"
     } elseif { $distinfo == "gone" } {
-		set distance "(NOT IN REMOTE)"
+		set distance "(PENDING TO: $remotebranch)"
 	} else {
 		set distance ""
 		if { $behind != "" } {

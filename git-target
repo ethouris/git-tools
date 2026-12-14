@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 set -euo pipefail
 
 if [ -z "${1:-}" ]; then
@@ -15,6 +15,21 @@ fi
 
 REMOTE="$1"
 REMOTE_BRANCH="${2:-$CURRENT_BRANCH}"
+
+# Check if the remote name is among registered ones
+
+# This `if` is needed, otherwise bash will just exit with no action here.
+if FOUND_REMOTE=$(git remote | grep $REMOTE); then
+:
+fi
+
+#echo "REMOTE: $REMOTE"
+#echo "FOUND: $FOUND_REMOTE"
+
+if [[ $FOUND_REMOTE != $REMOTE ]]; then
+	echo "ERROR: No such remote registered in this repo: $REMOTE"
+	exit 1
+fi
 
 git config "branch.$CURRENT_BRANCH.remote" "$REMOTE"
 git config "branch.$CURRENT_BRANCH.merge" "refs/heads/$REMOTE_BRANCH"
