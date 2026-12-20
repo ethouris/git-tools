@@ -138,7 +138,7 @@ if { $older == "/dev/null" } {
 		# For other types offer just deletion
 		ask "LOCAL/NEWLY-ADDED: $ftype '$fname'  (s)kip/(d)elete from repo (NOT FROM FILESYSTEM) \[S/d\] "
 		if { [answer] == "d" } {
-			exec >@stdout git rm --cached [getpath $fname]
+			exec >@stdout 2>@stderr git rm --cached [getpath $fname]
 		}
 	}
 
@@ -167,7 +167,7 @@ if { $newer == "/dev/null" } {
 			set attr [file attributes $older] ;# Copy the attributes, too!
 			file mkdir [file dirname $base] ;# make sure the directory exists
 			exec >@stdout touch $base  ;# make sure the file exists
-			exec >@stdout git add $base  ;# add as empty so that it's noted
+			exec >@stdout 2>@stderr git add $base  ;# add as empty so that it's noted
 			file copy -force $older $base  ;# now copy the contents to see it modified locally
 			puts stderr "NOTE: Applying attributes from '$older': $attr"
 			if { [catch {file attributes $base {*}$attr} rror] } {
@@ -255,7 +255,7 @@ if {$older == $newer} {
 } else {
 	# This call to 'diff' ignores differences caused by Windows EOLs.
 	puts "DIFF: '$base'" ;# -- (PASSED: $argv)"
-	if { [catch {exec diff --strip-trailing-cr -q $older $newer}] } {
+	if { [catch {exec 2>@stderr diff --strip-trailing-cr -q $older $newer}] } {
 
 		set oldpath [getpath $older]
 		set setro "{+exec 'windo setlocal ro' | setlocal noro}" ;# Double container so that {*} will expand to no argument or enclosed argument

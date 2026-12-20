@@ -48,9 +48,9 @@ proc get-change-list {directory} {
 
 	# Read files
 	if {$directory == ""} {
-		set changes [exec git diff --name-only {*}$::bpoint]
+		set changes [exec 2>@stderr git diff --name-only {*}$::bpoint]
 	} else {
-		set changes [exec git diff --name-only {*}$::bpoint -- $directory]
+		set changes [exec 2>@stderr git diff --name-only {*}$::bpoint -- $directory]
 	}
 	if {$changes == ""} {
 		return
@@ -113,7 +113,7 @@ if {$specfiles == ""} {
 # and find the candidate in this list.
 set modelist ""
 foreach c $ochanges {
-	set sum [string trim [exec git diff --summary {*}$bpoint -- $c]]
+	set sum [string trim [exec 2>@stderr git diff --summary {*}$bpoint -- $c]]
 	if {$sum == ""} {
 		continue
 	}
