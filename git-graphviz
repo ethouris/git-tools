@@ -1,16 +1,48 @@
 #!/usr/bin/tclsh
 
+set default_dir /tmp
 
-set config {
-	filetemplate "git-graphviz"
-	basedir "/tmp"
-	branchoptions "-a"
-	limit 100
-	viewer xdg-open
-    reflog none
-	format png
-	mark none
-	origin --all
+switch -- $tcl_platform(platform) {
+	unix {
+		set default_viewer xdg-open
+		switch -glob -- [string tolower $tcl_platform(os)] {
+			darwin {
+				set default_viewer open
+			}
+			
+			cygwin* {
+				set default_viewer cygstart
+			}
+		}
+	}
+
+	windows {
+		set default_dir .
+		if {[info exists ::env(TEMP)]} {
+			set default_dir $::env(TEMP)
+		}
+		set default_viewer "cmd /c start "
+	}
+
+	default {
+		set default_viewer open
+	}
+}
+
+set config [dict create]
+
+foreach {option defval} {
+    filetemplate  "git-graphviz"
+    basedir       $default_dir
+    branchoptions "-a"
+    limit         100
+    viewer        $default_viewer
+    reflog        none
+    format        png
+    mark          none
+    origin        "--all"
+} {
+    dict set config $option [subst -nobackslashes -nocommands $defval]
 }
 
 proc read-file {name} {
@@ -18,17 +50,6 @@ proc read-file {name} {
 	set out [read $fd]
 	close $fd
 	return $out
-}
-
-# This is how you open pictures on Darwin.
-if { $tcl_platform(os) == "Darwin" } {
-	dict set config viewer open
-}
-
-# Not sure what to do on Windows. With Cygwin
-# you can use cygstart
-if { [string match cygwin* [string tolower $tcl_platform(os)]] } {
-	dict set config viewer cygstart
 }
 
 set default ""
@@ -75,11 +96,10 @@ foreach {option default} $config {
 		set ::$option $::options($option)
 	} else {
 		set ::$option ${default}
-		lappend default $option
 		set isdef 1
 	}
 	
-	puts stderr "OPTION: --$option [set ::$option][expr {$isdef ? {(default)}:{}}]"
+	puts stderr "OPTION: --$option [set ::$option][expr {$isdef ? { (default)}:{}}]"
 }
 
 if { [info exists ::options(help)] || [info exists ::options(usage)] || [info exists ::options(man)]} {
@@ -209,7 +229,7 @@ foreach h $history {
 	}
 }
 
-set ofile [open $basedir/$filetemplate.dot w]
+set ofile [open [file join $basedir $filetemplate.dot] w]
 
 puts $ofile "digraph \{"
 
@@ -463,8 +483,11 @@ puts $ofile "\}"
 
 close $ofile
 
+set filename [file join $basedir "$filetemplate.$::format"]
+set filename_dot [file join $basedir "$filetemplate.dot"]
+
 if { $format == "dot" } {
-	puts stderr "not drawing picture - find dot file in $basedir/$filetemplate.dot"
+	puts stderr "not drawing picture - find dot file in '$filename_dot'"
 	
 	if { [default viewer] } {
 		puts stderr "Default viewer not suitable to view DOT format (recommended: kgraphviewer). Exitting."
@@ -475,13 +498,14 @@ if { $format == "dot" } {
 
 	puts -nonewline stderr "drawing diagram picture... "
 
-	exec >@stdout 2>@stderr dot $basedir/$filetemplate.dot -T$::format -o $basedir/$filetemplate.$::format
+	exec >@stdout 2>@stderr dot $filename_dot -T$::format -o $filename
 
 	puts stderr done.
 
 }
 
-set ARGS [concat {*}$viewer $basedir/$filetemplate.$::format]
-puts "RUNNING: $ARGS"
+set filename [file join $basedir "$filetemplate.$::format"]
+set ARGS [list {*}$viewer [file nativename $filename]]
 
+puts "RUNNING: $ARGS"
 exec >@stdout 2>@stderr {*}$ARGS &
