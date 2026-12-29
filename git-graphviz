@@ -3,6 +3,7 @@
 
 set config {
 	filetemplate "git-graphviz"
+	basedir "/tmp"
 	branchoptions "-a"
 	limit 100
 	viewer xdg-open
@@ -10,6 +11,13 @@ set config {
 	format png
 	mark none
 	origin --all
+}
+
+proc read-file {name} {
+	set fd [open $name r]
+	set out [read $fd]
+	close $fd
+	return $out
 }
 
 # This is how you open pictures on Darwin.
@@ -201,7 +209,7 @@ foreach h $history {
 	}
 }
 
-set ofile [open /tmp/$filetemplate.dot w]
+set ofile [open $basedir/$filetemplate.dot w]
 
 puts $ofile "digraph \{"
 
@@ -419,7 +427,7 @@ foreach {head branch} $::remoteheads {
 puts $ofile "// CHECKING MERGE HEAD"
 # Check for merge head
 if { [file exists [top]/.git/MERGE_HEAD] } {
-	set mergehash [exec cat [top]/.git/MERGE_HEAD]
+	set mergehash [read-file [top]/.git/MERGE_HEAD]
 	set mergehash [string range $mergehash 0 6]
 
 	puts $ofile "\tc$mergehash -> c[gethash HEAD] \[style=dotted label=merging\] ;"
@@ -456,7 +464,7 @@ puts $ofile "\}"
 close $ofile
 
 if { $format == "dot" } {
-	puts stderr "not drawing picture - find dot file in /tmp/$filetemplate.dot"
+	puts stderr "not drawing picture - find dot file in $basedir/$filetemplate.dot"
 	
 	if { [default viewer] } {
 		puts stderr "Default viewer not suitable to view DOT format (recommended: kgraphviewer). Exitting."
@@ -467,10 +475,13 @@ if { $format == "dot" } {
 
 	puts -nonewline stderr "drawing diagram picture... "
 
-	exec >@stdout 2>@stderr dot /tmp/$filetemplate.dot -T$::format -o /tmp/$filetemplate.$::format
+	exec >@stdout 2>@stderr dot $basedir/$filetemplate.dot -T$::format -o $basedir/$filetemplate.$::format
 
 	puts stderr done.
 
 }
 
-exec >@stdout 2>@stderr {*}$viewer /tmp/$filetemplate.$::format &
+set ARGS [concat {*}$viewer $basedir/$filetemplate.$::format]
+puts "RUNNING: $ARGS"
+
+exec >@stdout 2>@stderr {*}$ARGS &
