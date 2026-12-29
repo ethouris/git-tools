@@ -2,6 +2,12 @@
 
 set default_dir /tmp
 
+proc exec-set {r_outvar args} {
+	upvar $r_outvar outvar
+	set err [catch {exec 2>@stderr {*}$args} outvar]
+	return [expr {$err == 0}]
+}
+
 switch -- $tcl_platform(platform) {
 	unix {
 		set default_viewer xdg-open
@@ -21,7 +27,10 @@ switch -- $tcl_platform(platform) {
 		if {[info exists ::env(TEMP)]} {
 			set default_dir $::env(TEMP)
 		}
-		set default_viewer "cmd /c start "
+		# cmd /c start would do, but "start" command has a stupid
+		# way of interpreting the arguments by distinguishing quotes
+		# from plain string, the first being the window title.
+		set default_viewer {rundll32 url.dll,FileProtocolHandler}
 	}
 
 	default {
@@ -30,6 +39,14 @@ switch -- $tcl_platform(platform) {
 }
 
 set config [dict create]
+
+set single_options {
+	filetemplate
+	basedir
+	limit
+	viewer
+	origin
+}
 
 foreach {option defval} {
     filetemplate  "git-graphviz"
@@ -73,12 +90,19 @@ foreach val $argv {
 
 	if { [string range $val 0 1] == "--" } {
 		set la [string range $val 2 end]
-		set ::options($la) ""
+		if {![info exists ::options($la)]} {
+			set ::options($la) ""
+		}
 		continue
 	}
 
 	if { $la != "" } {
-		lappend ::options($la) $val
+		if {$la in $single_options} {
+			set ::options($la) $val
+		} else {
+			lappend ::options($la) {*}$val
+		}
+		set la ""
 		continue
 	}
 
@@ -96,6 +120,7 @@ foreach {option default} $config {
 		set ::$option $::options($option)
 	} else {
 		set ::$option ${default}
+		lappend ::default $option
 		set isdef 1
 	}
 	
@@ -241,18 +266,17 @@ if {$mark == "none"} {
 	set mark ""
 }
 
-# set mark_fixed ""
-# 
-# foreach m $::mark {
-# 	if {[string is xdigit $m]} {
-# 		if {[string length $m] > 8} {
-# 			lappend mark_fixed [string range $m 0 7]
-# 		} else {
-# 			lappend mark_fixed $m
-# 		}
-# 	}
-# }
-# set ::mark $mark_fixed
+set mark_fixed {}
+foreach m $::mark {
+    if {[exec-set resolved git rev-parse --short $m]} {
+        lappend mark_fixed $resolved
+    } else {
+        # Keep the raw input if git couldn't resolve it so the warning still triggers
+        lappend mark_fixed $m
+    }
+}
+set ::mark $mark_fixed
+
 set marks_found ""
 
 foreach {this msg} [array get ::info] {
@@ -446,11 +470,8 @@ foreach {head branch} $::remoteheads {
 
 puts $ofile "// CHECKING MERGE HEAD"
 # Check for merge head
-if { [file exists [top]/.git/MERGE_HEAD] } {
-	set mergehash [read-file [top]/.git/MERGE_HEAD]
-	set mergehash [string range $mergehash 0 6]
-
-	puts $ofile "\tc$mergehash -> c[gethash HEAD] \[style=dotted label=merging\] ;"
+if {[exec-set mergehash git rev-parse --verify --quiet --short MERGE_HEAD]} {
+    puts $ofile "\tc$mergehash -> c[gethash HEAD] \[style=dotted label=merging\];"
 }
 
 # List tags
