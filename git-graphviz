@@ -45,6 +45,8 @@ set single_options {
 	basedir
 	limit
 	viewer
+	reflog
+	format
 	origin
 }
 
@@ -60,13 +62,6 @@ foreach {option defval} {
     origin        "--all"
 } {
     dict set config $option [subst -nobackslashes -nocommands $defval]
-}
-
-proc read-file {name} {
-	set fd [open $name r]
-	set out [read $fd]
-	close $fd
-	return $out
 }
 
 set default ""
@@ -131,6 +126,12 @@ if { [info exists ::options(help)] || [info exists ::options(usage)] || [info ex
 	exit 1
 }
 
+if {![exec-set gittop git rev-parse --show-toplevel]} {
+	puts stderr "ERROR: git graphviz: should be run in a git repository"
+	exit 1
+}
+
+
 proc gethist {} {
 	set cmd [list git log -n $::limit "--pretty=format:%h %p" $::origin]
 	puts stderr "RUNNING: $cmd"
@@ -171,10 +172,6 @@ proc getinfo hash {
 
 proc gethash ref {
 	return [exec 2>@stderr git log -1 $ref --format=%h --]
-}
-
-proc top {} {
-	return [exec git rev-parse --show-toplevel]
 }
 
 puts -nonewline stderr "Generating diagram... "
@@ -230,7 +227,7 @@ foreach b $branches {
 
 	set hbr($b) $h
 	if { ![info exists ::info($h)] } {
-		set :info($h) [getinfo $h]
+		set ::info($h) [getinfo $h]
 	}
 }
 
@@ -268,7 +265,7 @@ if {$mark == "none"} {
 
 set mark_fixed {}
 foreach m $::mark {
-    if {[exec-set resolved git rev-parse --short $m]} {
+    if {[exec-set resolved git rev-parse --short --quiet $m]} {
         lappend mark_fixed $resolved
     } else {
         # Keep the raw input if git couldn't resolve it so the warning still triggers
@@ -525,7 +522,6 @@ if { $format == "dot" } {
 
 }
 
-set filename [file join $basedir "$filetemplate.$::format"]
 set ARGS [list {*}$viewer [file nativename $filename]]
 
 puts "RUNNING: $ARGS"
